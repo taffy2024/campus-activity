@@ -19,3 +19,21 @@ __pycache__/
 config/*.cnf
 *.env
 database/migrations/002_original_accounts.sql
+
+# Generated caches and local runtime files
+.vite/
+.cache/
+.npm/
+.pytest_cache/
+*.py[cod]
+coverage/
+runtime/
+*.class
+*.jar
+!**/maven-wrapper.jar
+*.p12
+*.pfx
+*.jks
+*.env.local
+.DS_Store
+Thumbs.db
