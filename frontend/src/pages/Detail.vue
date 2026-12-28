@@ -1,0 +1,20 @@
+<script setup>
+import {ref,onMounted} from 'vue'
+import {useRoute,useRouter} from 'vue-router'
+import {ElMessage,ElMessageBox} from 'element-plus'
+import {http,dt,states,copy} from '../api'
+import Poster from '../components/Poster.vue'
+const id=useRoute().params.id,router=useRouter(),base='/admin/activities/'+id,d=ref(),stats=ref({}),rows=ref([]),tab=ref('info'),file=ref(null)
+async function load(){[d.value,stats.value,rows.value]=await Promise.all([http.get(base),http.get(base+'/statistics'),http.get(base+'/registrations')])}
+onMounted(load)
+async function page(action){await http.post(base+'/'+action);await load();ElMessage.success(action==='publish'?'已发布活动':'已重新生成宣传页面')}
+async function remove(){try{await ElMessageBox.confirm('删除后公开入口立即失效，历史名单保留。','删除活动',{type:'warning'})}catch{return}await http.delete(base);router.push('/admin/activities')}
+async function upload(e){const input=e.target;try{for(const f of input.files){const data=new FormData();data.append('file',f);await http.post(base+'/attachments',data)}}finally{input.value='';await load()}}
+async function delFile(id){try{await ElMessageBox.confirm('确认移除此附件？','附件管理')}catch{return}await http.delete('/admin/attachments/'+id);await load()}
+</script><template><template v-if="d"><header class="heading"><div><router-link to="/admin/activities">← 活动列表</router-link><h1>{{d.activity.title}}</h1><span :class="'state s'+d.activity.status">{{states[d.activity.status]}}</span> <small>{{d.activity.activityNo}}</small></div><div class="actions"><el-button @click="$router.push(base+'/edit')">编辑活动</el-button><el-button @click="remove" type="danger" plain>删除</el-button></div></header>
+<section class="panel"><el-tabs v-model="tab"><el-tab-pane label="活动详情" name="info"><Poster :a="d.activity" :attachments="d.attachments" preview/></el-tab-pane>
+<el-tab-pane label="宣传与发布" name="page"><h2>宣传页面管理</h2><p>首次发布时间 {{dt(d.activity.publishedAt)}} · 页面版本 {{d.activity.renderVersion || '—'}}</p><p v-if="d.activity.renderStatus===2">活动资料已编辑，重新生成后恢复公开入口。</p><el-button type="primary" @click="page(d.activity.publishedAt?'regenerate':'publish')">{{d.activity.publishedAt?'重新生成宣传页面':'发布活动'}}</el-button>
+<div v-if="d.activity.publishedAt" class="share"><label v-for="[name,url] in [['宣传链接',d.pageUrl],['报名链接',d.signupUrl]]" :key="name">{{name}}<el-input readonly :model-value="url"><template #append><el-button @click="copy(url)">复制</el-button></template></el-input></label><a :href="d.pageUrl" target="_blank">打开公开宣传页 ↗</a><img v-if="d.activity.status===1 && d.activity.renderStatus===1" :src="'/api/public/activities/'+d.activity.activityNo+'/qr'" alt="报名二维码"></div></el-tab-pane>
+<el-tab-pane label="报名与统计" name="stats"><div class="sectionhead"><h2>报名与签到</h2><el-button @click="load">刷新名单</el-button></div><div class="metrics"><div v-for="[label,key] in [['已报名','registered'],['已签到','checked'],['剩余席位','remaining'],['签到率','rate']]" :key="key"><small>{{label}}</small><b>{{stats[key]}}{{key==='rate'?'%':''}}</b></div></div><el-table :data="rows"><el-table-column prop="name" label="姓名"/><el-table-column prop="phone" label="手机号" min-width="120"/><el-table-column prop="college" label="学院" min-width="130"/><el-table-column label="签到时间" min-width="150"><template #default="{row}">{{row.checked?dt(row.checkinAt):'未签到'}}</template></el-table-column></el-table></el-tab-pane>
+<el-tab-pane label="活动附件" name="files"><h2>附件管理</h2><p>PDF、PNG、JPEG 或 TXT，每个文件最多 10 MB。</p><input type="file" ref="file" hidden multiple accept=".pdf,.png,.jpg,.jpeg,.txt" @change="upload"><el-button @click="file.click()">选择并上传附件</el-button><p v-for="f in d.attachments" :key="f.id"><b>{{f.name}}</b>（{{f.size}} 字节） <a :href="'/api/admin/attachments/'+f.id+'?preview=true'" target="_blank">查看</a> · <a :href="'/api/admin/attachments/'+f.id">下载</a> · <el-button link type="danger" @click="delFile(f.id)">移除</el-button></p></el-tab-pane></el-tabs></section>
+<footer class="boardlink"><div><h2>现场签到</h2><p>活动开始前 30 分钟起可投影动态二维码。</p></div><el-button type="primary" @click="$router.push(base+'/board')">打开签到管理 →</el-button></footer></template></template>

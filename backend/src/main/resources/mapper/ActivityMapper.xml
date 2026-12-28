@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="campus.mapper.ActivityMapper">
+  <!-- 同一条规则用于筛选、显示和定时快照。达到边界即进入下一状态。 -->
+  <sql id="state">CASE WHEN a.published_at IS NULL THEN 0 WHEN NOW() >= a.end_time THEN 3 WHEN NOW() >= a.signup_deadline THEN 2 ELSE 1 END</sql>
+  <sql id="selectActivity">
+    SELECT a.activity_id id,a.activity_no activityNo,a.title,a.type_id typeId,t.type_name typeName,
+      a.summary,a.content,a.location,a.start_time startTime,a.end_time endTime,a.signup_deadline signupDeadline,
+      a.capacity,a.registered_count registeredCount,<include refid="state"/> status,a.live_url liveUrl,
+      a.version,a.published_at publishedAt,
+      (SELECT COUNT(*) FROM registration r WHERE r.activity_id=a.activity_id AND r.deleted_at IS NULL AND r.checkin_status=1) checkedIn,
+      p.render_version renderVersion,p.render_status renderStatus,p.valid_from validFrom,p.valid_to validTo
+    FROM activity a JOIN activity_type t USING(type_id) LEFT JOIN activity_page p USING(activity_id)
+    WHERE a.deleted_at IS NULL
+  </sql>
+  <select id="list" resultType="campus.entity.Activity">
+    <include refid="selectActivity"/>
+    <if test="type != null"> AND a.type_id=#{type}</if>
+    <if test="status != null"> AND (<include refid="state"/>)=#{status}</if>
+    <if test="from != null"> AND a.start_time >= #{from}</if>
+    <if test="to != null"> AND a.start_time &lt;= #{to}</if>
+    <if test="keyword != null and keyword != ''"> AND LOCATE(#{keyword},a.title)>0</if>
+    ORDER BY a.activity_id DESC
+  </select>
+  <select id="detail" resultType="campus.entity.Activity"><include refid="selectActivity"/> AND a.activity_id=#{id}</select>
+  <select id="byNo" resultType="campus.entity.Activity"><include refid="selectActivity"/> AND a.activity_no=#{no}</select>
+  <insert id="insert">
+    INSERT INTO activity(activity_no,title,type_id,summary,content,location,start_time,end_time,signup_deadline,capacity,live_url,created_by)
+    VALUES(#{no},#{f.title},#{f.typeId},#{f.summary},#{f.content},#{f.location},#{f.startTime},#{f.endTime},#{f.signupDeadline},#{f.capacity},#{f.liveUrl},#{admin})
+  </insert>
+  <update id="edit">
+    UPDATE activity SET title=#{f.title},type_id=#{f.typeId},summary=#{f.summary},content=#{f.content},location=#{f.location},
+      start_time=#{f.startTime},end_time=#{f.endTime},signup_deadline=#{f.signupDeadline},capacity=#{f.capacity},live_url=#{f.liveUrl},
+      version=version+1 WHERE activity_id=#{id} AND version=#{f.version}
+  </update>
+  <insert id="render">
+    INSERT INTO activity_page(activity_id,page_url,qr_image_url,render_status,valid_from,valid_to)
+    SELECT activity_id,CONCAT('/act/',activity_no),CONCAT('/api/public/activities/',activity_no,'/qr'),1,
+      IF(published_at &lt; signup_deadline,published_at,NULL),signup_deadline FROM activity WHERE activity_id=#{id}
+    ON DUPLICATE KEY UPDATE page_url=VALUES(page_url),qr_image_url=VALUES(qr_image_url),render_status=1,
+      render_version=render_version+1,generated_at=NOW(),valid_from=VALUES(valid_from),valid_to=VALUES(valid_to)
+  </insert>
+  <update id="refresh">UPDATE activity a SET a.status=<include refid="state"/> WHERE a.deleted_at IS NULL AND a.status != (<include refid="state"/>)</update>
+  <update id="refreshOne">UPDATE activity a SET a.status=<include refid="state"/> WHERE a.activity_id=#{id}</update>
+</mapper>

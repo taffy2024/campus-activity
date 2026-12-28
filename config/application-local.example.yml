@@ -1,0 +1,10 @@
+# 需要覆盖 Spring 配置时复制为 config/application-local.yml，启动脚本启用 local profile。
+spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+server:
+  servlet:
+    session:
+      timeout: 60m

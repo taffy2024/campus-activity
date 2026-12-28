@@ -1,0 +1,20 @@
+{
+  "name": "campus-activity",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "vue": "3.5.22",
+    "vue-router": "4.5.1",
+    "element-plus": "2.11.4",
+    "axios": "1.13.6"
+  },
+  "devDependencies": {
+    "vite": "6.4.3",
+    "@vitejs/plugin-vue": "5.2.4"
+  }
+}

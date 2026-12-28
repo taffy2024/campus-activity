@@ -1,0 +1,10 @@
+{
+  "name": "campus-browser-acceptance",
+  "private": true,
+  "dependencies": {
+    "playwright-core": "1.56.1"
+  },
+  "scripts": {
+    "browser": "node browser.cjs"
+  }
+}
